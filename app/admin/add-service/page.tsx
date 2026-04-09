@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { gql } from "@apollo/client";
 import { useMutation } from "@apollo/client/react";
 import Link from "next/link";
@@ -76,11 +75,13 @@ function Field({ label, required, error, children }: {
   );
 }
 
-function Input(props: any) {
-  const { error, as = 'input', ...rest } = props;
-  const Component = as;
+type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "className"> & {
+  error?: boolean;
+};
+
+function Input({ error, ...rest }: InputProps) {
   return (
-    <Component
+    <input
       {...rest}
       className={`input-premium ${error ? "border-rose-400 focus:ring-rose-500/20 focus:border-rose-500" : ""} ${rest.disabled ? "opacity-50 cursor-not-allowed" : ""}`}
     />
@@ -88,7 +89,6 @@ function Input(props: any) {
 }
 
 export default function AddServicePage() {
-  const router = useRouter();
   const [form, setForm] = useState<FormState>(INITIAL);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [success, setSuccess] = useState<string | null>(null);
@@ -285,13 +285,12 @@ export default function AddServicePage() {
 
               <div className="md:col-span-2">
                 <Field label="Full Physical Address" required error={errors.address}>
-                  <Input
-                    as="textarea"
+                  <textarea
                     rows={3}
                     placeholder="Detailed location address..."
                     value={form.address}
-                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set("address", e.target.value)}
-                    error={!!errors.address}
+                    onChange={(e) => set("address", e.target.value)}
+                    className={`input-premium resize-none ${errors.address ? "border-rose-400 focus:ring-rose-500/20 focus:border-rose-500" : ""}`}
                   />
                 </Field>
               </div>

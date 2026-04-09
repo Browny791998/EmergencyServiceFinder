@@ -119,12 +119,6 @@ export default function HomePage() {
     skip: !isSearching,
   });
 
-  const rawServices: ServiceMarker[] = isSearching
-    ? (searchResult.data?.searchServices ?? [])
-    : nearbyOnly
-    ? (nearbyResult.data?.nearbyServices ?? [])
-    : (allResult.data?.getAllServices ?? []);
-
   const loading = isSearching
     ? searchResult.loading
     : nearbyOnly
@@ -137,10 +131,19 @@ export default function HomePage() {
     ? nearbyResult.error
     : allResult.error;
 
-  const filtered = useMemo(
-    () => (filter === "all" ? rawServices : rawServices.filter((s) => s.type === filter)),
-    [rawServices, filter]
-  );
+  const filtered = useMemo(() => {
+    const rawServices: ServiceMarker[] = isSearching
+      ? (searchResult.data?.searchServices ?? [])
+      : nearbyOnly
+      ? (nearbyResult.data?.nearbyServices ?? [])
+      : (allResult.data?.getAllServices ?? []);
+    return filter === "all" ? rawServices : rawServices.filter((s) => s.type === filter);
+  }, [
+    isSearching, nearbyOnly, filter,
+    searchResult.data,
+    nearbyResult.data,
+    allResult.data,
+  ]);
 
   const sorted = useMemo(() => {
     if (!userPos) return filtered;

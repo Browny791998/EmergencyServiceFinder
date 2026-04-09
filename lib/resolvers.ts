@@ -1,13 +1,37 @@
 import { connectToDatabase } from "./mongodb";
-import Service from "@/models/Service";
+import Service, { IService } from "@/models/Service";
 import Review, { IReview } from "@/models/Review";
 import { Types, HydratedDocument } from "mongoose";
 
 // Default max distance: 10km in metres
 const DEFAULT_MAX_DISTANCE = 10_000;
 
+interface ServiceDoc extends IService {
+  _id: Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface ReviewDoc extends IReview {
+  _id: Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface ServiceInput {
+  name: string;
+  type: "hospital" | "police" | "fire";
+  phone: string;
+  address: string;
+  lng: number;
+  lat: number;
+  isOpen24h?: boolean;
+  status?: "active" | "inactive" | "temporarily_closed";
+  category: string;
+}
+
 // Shape the Mongoose document into the GraphQL Service type
-function serializeService(doc: any) {
+function serializeService(doc: ServiceDoc) {
   const [lng, lat] = doc.location.coordinates;
   return {
     id: doc._id.toString(),
@@ -27,7 +51,7 @@ function serializeService(doc: any) {
   };
 }
 
-function serializeReview(doc: any) {
+function serializeReview(doc: ReviewDoc) {
   return {
     id: doc._id.toString(),
     serviceId: doc.serviceId.toString(),
@@ -51,7 +75,7 @@ export const resolvers = {
     ) => {
       await connectToDatabase();
 
-      const filter: Record<string, any> = {
+      const filter: Record<string, unknown> = {
         location: {
           $near: {
             $geometry: { type: "Point", coordinates: [lng, lat] },
@@ -62,7 +86,7 @@ export const resolvers = {
 
       if (type) filter.type = type;
 
-      const services = await Service.find(filter).lean();
+      const services = await Service.find(filter).lean<ServiceDoc[]>();
       return services.map(serializeService);
     },
 
@@ -71,7 +95,7 @@ export const resolvers = {
 
       if (!Types.ObjectId.isValid(id)) return null;
 
-      const service = await Service.findById(id).lean();
+      const service = await Service.findById(id).lean<ServiceDoc>();
       return service ? serializeService(service) : null;
     },
 
@@ -81,7 +105,7 @@ export const resolvers = {
       const regex = new RegExp(keyword, "i");
       const services = await Service.find({
         $or: [{ name: regex }, { address: regex }, { category: regex }],
-      }).lean();
+      }).lean<ServiceDoc[]>();
 
       return services.map(serializeService);
     },
@@ -89,13 +113,13 @@ export const resolvers = {
     getAllServices: async (_: unknown, { type }: { type?: string }) => {
       await connectToDatabase();
       const filter = type ? { type } : {};
-      const services = await Service.find(filter).lean();
+      const services = await Service.find(filter).lean<ServiceDoc[]>();
       return services.map(serializeService);
     },
   },
 
   Mutation: {
-    addService: async (_: unknown, { input }: { input: any }) => {
+    addService: async (_: unknown, { input }: { input: ServiceInput }) => {
       await connectToDatabase();
 
       const { lng, lat, ...rest } = input;
@@ -107,7 +131,7 @@ export const resolvers = {
         },
       });
 
-      return serializeService(service.toObject());
+      return serializeService(service.toObject() as ServiceDoc);
     },
 
     addReview: async (
@@ -141,7 +165,7 @@ export const resolvers = {
         comment: comment ?? "",
       });
 
-      return serializeReview(review.toObject());
+      return serializeReview(review.toObject() as ReviewDoc);
     },
   },
 
@@ -149,7 +173,7 @@ export const resolvers = {
   Service: {
     reviews: async (parent: { id: string }) => {
       await connectToDatabase();
-      const reviews = await Review.find({ serviceId: new Types.ObjectId(parent.id) }).lean();
+      const reviews = await Review.find({ serviceId: new Types.ObjectId(parent.id) }).lean<ReviewDoc[]>();
       return reviews.map(serializeReview);
     },
   },

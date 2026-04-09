@@ -12,11 +12,17 @@ export interface GraphQLContext {
 
 const server = new ApolloServer<GraphQLContext>({ typeDefs, resolvers });
 
+interface SessionUser {
+  id?: string;
+  name?: string | null;
+  email?: string | null;
+}
+
 const handler = startServerAndCreateNextHandler<NextRequest, GraphQLContext>(server, {
-  context: async (req) => {
+  context: async () => {
     const session = await getServerSession(authOptions);
     return {
-      userId: (session?.user as any)?.id ?? undefined,
+      userId: (session?.user as SessionUser | undefined)?.id ?? undefined,
     };
   },
 });
